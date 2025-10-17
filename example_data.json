@@ -1,0 +1,37 @@
+[
+  {
+    "latitude": 37.7749,
+    "longitude": -122.4194,
+    "name": "San Francisco",
+    "population": 883305,
+    "start_datetime": "2025-10-15T10:00:00Z"
+  },
+  {
+    "latitude": 37.3382,
+    "longitude": -121.8863,
+    "name": "San Jose",
+    "population": 1021795,
+    "start_datetime": "2025-10-15T11:00:00Z"
+  },
+  {
+    "latitude": 37.8044,
+    "longitude": -122.2712,
+    "name": "Oakland",
+    "population": 433031,
+    "start_datetime": "2025-10-15T12:00:00Z"
+  },
+  {
+    "latitude": 37.5485,
+    "longitude": -121.9886,
+    "name": "Fremont",
+    "population": 230504,
+    "start_datetime": "2025-10-15T13:00:00Z"
+  },
+  {
+    "latitude": 37.3861,
+    "longitude": -122.0839,
+    "name": "Mountain View",
+    "population": 82739,
+    "start_datetime": "2025-10-15T14:00:00Z"
+  }
+]

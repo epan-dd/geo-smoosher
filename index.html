@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geo Smoosher - Convert to GeoParquet</title>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/apache-arrow@14.0.1/Arrow.es2015.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 16px;
+        }
+
+        .drop-zone {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 60px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: #f8f9ff;
+        }
+
+        .drop-zone:hover {
+            border-color: #764ba2;
+            background: #f0f1ff;
+        }
+
+        .drop-zone.dragover {
+            border-color: #764ba2;
+            background: #e8e9ff;
+            transform: scale(1.02);
+        }
+
+        .drop-zone-icon {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+
+        .drop-zone-text {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .drop-zone-hint {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .file-info {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .file-info.show {
+            display: block;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .file-details {
+            font-size: 14px;
+            color: #666;
+            margin: 5px 0;
+        }
+
+        .options {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .options.show {
+            display: block;
+        }
+
+        .option-group {
+            margin-bottom: 15px;
+        }
+
+        .option-label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        select, input[type="checkbox"] {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            width: 100%;
+        }
+
+        input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+        }
+
+        .convert-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+            display: none;
+        }
+
+        .convert-btn.show {
+            display: block;
+        }
+
+        .convert-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .convert-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .status.show {
+            display: block;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .progress {
+            margin-top: 20px;
+            height: 4px;
+            background: #e9ecef;
+            border-radius: 2px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .progress.show {
+            display: block;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗜️ Geo Smoosher</h1>
+        <p class="subtitle">Convert geospatial data to GeoParquet for blazing fast Kepler.gl visualization</p>
+
+        <div class="drop-zone" id="dropZone">
+            <div class="drop-zone-icon">📁</div>
+            <div class="drop-zone-text">Drop your file here or click to browse</div>
+            <div class="drop-zone-hint">Supports: CSV (with WKT), GeoJSON, JSON arrays</div>
+        </div>
+
+        <input type="file" id="fileInput" accept=".csv,.json,.geojson">
+
+        <div class="file-info" id="fileInfo">
+            <div class="file-name" id="fileName"></div>
+            <div class="file-details" id="fileDetails"></div>
+        </div>
+
+        <div class="options" id="options">
+            <div class="option-group">
+                <label class="option-label">Geometry Column (for CSV with WKT)</label>
+                <select id="geometryColumn">
+                    <option value="">Auto-detect</option>
+                </select>
+            </div>
+
+            <div class="option-group">
+                <label class="option-label">Coordinate Columns (for CSV/JSON points)</label>
+                <div style="display: flex; gap: 10px;">
+                    <select id="latColumn" style="flex: 1;">
+                        <option value="">Latitude</option>
+                    </select>
+                    <select id="lonColumn" style="flex: 1;">
+                        <option value="">Longitude</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="option-group">
+                <div class="checkbox-wrapper">
+                    <input type="checkbox" id="timezoneConvert">
+                    <label class="option-label" style="margin: 0;">Convert UTC timestamps to Pacific Time (Los Angeles)</label>
+                </div>
+            </div>
+        </div>
+
+        <button class="convert-btn" id="convertBtn">Convert to GeoParquet</button>
+
+        <div class="progress" id="progress">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="footer">
+            Drop CSV/JSON → Get GeoParquet → Drag into Kepler.gl → Profit! 🚀
+        </div>
+    </div>
+
+    <script>
+        let currentFile = null;
+        let parsedData = null;
+        let fileFormat = null;
+
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileDetails = document.getElementById('fileDetails');
+        const options = document.getElementById('options');
+        const convertBtn = document.getElementById('convertBtn');
+        const status = document.getElementById('status');
+        const progress = document.getElementById('progress');
+        const progressBar = document.getElementById('progressBar');
+
+        // Drag and drop handlers
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        convertBtn.addEventListener('click', convertToGeoParquet);
+
+        function handleFile(file) {
+            currentFile = file;
+            fileName.textContent = `📄 ${file.name}`;
+            fileDetails.textContent = `Size: ${formatBytes(file.size)}`;
+            fileInfo.classList.add('show');
+
+            showStatus('Reading file...', 'info');
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const content = e.target.result;
+                detectAndParseFormat(content, file.name);
+            };
+            reader.readAsText(file);
+        }
+
+        function detectAndParseFormat(content, filename) {
+            try {
+                // Try JSON first
+                const parsed = JSON.parse(content);
+
+                if (parsed.type === 'FeatureCollection' || parsed.type === 'Feature') {
+                    fileFormat = 'geojson';
+                    parsedData = parsed;
+                    showStatus('✅ Detected: GeoJSON', 'success');
+                } else if (Array.isArray(parsed)) {
+                    fileFormat = 'json-array';
+                    parsedData = parsed;
+                    detectColumnsFromJSON(parsed);
+                    showStatus('✅ Detected: JSON Array', 'success');
+                } else {
+                    showStatus('❌ Unsupported JSON format', 'error');
+                    return;
+                }
+
+                options.classList.add('show');
+                convertBtn.classList.add('show');
+
+            } catch (e) {
+                // Not JSON, try CSV
+                parseCSV(content);
+            }
+        }
+
+        function parseCSV(content) {
+            Papa.parse(content, {
+                header: true,
+                dynamicTyping: true,
+                skipEmptyLines: true,
+                complete: (results) => {
+                    if (results.errors.length > 0) {
+                        showStatus('❌ Error parsing CSV: ' + results.errors[0].message, 'error');
+                        return;
+                    }
+
+                    fileFormat = 'csv';
+                    parsedData = results.data;
+                    detectColumnsFromCSV(results.meta.fields);
+                    showStatus('✅ Detected: CSV', 'success');
+                    options.classList.add('show');
+                    convertBtn.classList.add('show');
+                }
+            });
+        }
+
+        function detectColumnsFromCSV(fields) {
+            const geometrySelect = document.getElementById('geometryColumn');
+            const latSelect = document.getElementById('latColumn');
+            const lonSelect = document.getElementById('lonColumn');
+
+            // Clear existing options
+            geometrySelect.innerHTML = '<option value="">Auto-detect</option>';
+            latSelect.innerHTML = '<option value="">Auto-detect</option>';
+            lonSelect.innerHTML = '<option value="">Auto-detect</option>';
+
+            // Add all fields
+            fields.forEach(field => {
+                geometrySelect.innerHTML += `<option value="${field}">${field}</option>`;
+                latSelect.innerHTML += `<option value="${field}">${field}</option>`;
+                lonSelect.innerHTML += `<option value="${field}">${field}</option>`;
+
+                // Auto-detect geometry column (WKT)
+                if (field.toLowerCase().includes('geom') || field.toLowerCase().includes('wkt')) {
+                    geometrySelect.value = field;
+                }
+
+                // Auto-detect lat/lon
+                if (field.toLowerCase().includes('lat')) {
+                    latSelect.value = field;
+                }
+                if (field.toLowerCase().includes('lon') || field.toLowerCase().includes('lng')) {
+                    lonSelect.value = field;
+                }
+            });
+        }
+
+        function detectColumnsFromJSON(data) {
+            if (data.length === 0) return;
+
+            const fields = Object.keys(data[0]);
+            detectColumnsFromCSV(fields);
+        }
+
+        async function convertToGeoParquet() {
+            convertBtn.disabled = true;
+            progress.classList.add('show');
+            showStatus('Converting to GeoParquet...', 'info');
+
+            try {
+                const startTime = performance.now();
+
+                // Convert data to GeoJSON-like structure
+                let features;
+
+                if (fileFormat === 'geojson') {
+                    features = parsedData.type === 'FeatureCollection' ?
+                        parsedData.features : [parsedData];
+                } else if (fileFormat === 'csv' || fileFormat === 'json-array') {
+                    features = convertToFeatures(parsedData);
+                }
+
+                updateProgress(50);
+
+                // Note: Full GeoParquet creation requires geoarrow libraries
+                // For now, we'll create a JSON output with instructions
+                showStatus('⚠️ GeoParquet conversion requires Python libraries. Creating GeoJSON instead...', 'info');
+
+                // Create GeoJSON output
+                const geojson = {
+                    type: 'FeatureCollection',
+                    features: features
+                };
+
+                updateProgress(80);
+
+                // Apply timezone conversion if requested
+                if (document.getElementById('timezoneConvert').checked) {
+                    convertTimezones(geojson);
+                }
+
+                updateProgress(90);
+
+                // Download as GeoJSON (user can convert to Parquet with Python)
+                const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = currentFile.name.replace(/\.[^.]+$/, '') + '_converted.geojson';
+                a.click();
+
+                updateProgress(100);
+
+                const endTime = performance.now();
+                const duration = ((endTime - startTime) / 1000).toFixed(2);
+
+                showStatus(`✅ Converted in ${duration}s! File downloaded as GeoJSON. See README for Python conversion to GeoParquet.`, 'success');
+
+            } catch (error) {
+                showStatus('❌ Error: ' + error.message, 'error');
+                console.error(error);
+            } finally {
+                convertBtn.disabled = false;
+                setTimeout(() => {
+                    progress.classList.remove('show');
+                    updateProgress(0);
+                }, 2000);
+            }
+        }
+
+        function convertToFeatures(data) {
+            const geometryCol = document.getElementById('geometryColumn').value;
+            const latCol = document.getElementById('latColumn').value || 'latitude';
+            const lonCol = document.getElementById('lonColumn').value || 'longitude';
+
+            return data.map(row => {
+                let geometry;
+
+                // Try WKT geometry first
+                if (geometryCol && row[geometryCol]) {
+                    geometry = parseWKT(row[geometryCol]);
+                }
+                // Fall back to lat/lon points
+                else if (row[latCol] != null && row[lonCol] != null) {
+                    geometry = {
+                        type: 'Point',
+                        coordinates: [row[lonCol], row[latCol]]
+                    };
+                }
+
+                // Remove geometry column from properties
+                const properties = { ...row };
+                if (geometryCol) delete properties[geometryCol];
+
+                return {
+                    type: 'Feature',
+                    geometry: geometry,
+                    properties: properties
+                };
+            });
+        }
+
+        function parseWKT(wkt) {
+            // Simple WKT parser for common types
+            // Note: This is simplified. For production, use a proper WKT library
+
+            if (wkt.startsWith('POINT')) {
+                const coords = wkt.match(/POINT\s*\(([^)]+)\)/)[1].split(' ');
+                return {
+                    type: 'Point',
+                    coordinates: [parseFloat(coords[0]), parseFloat(coords[1])]
+                };
+            }
+
+            if (wkt.startsWith('MULTIPOLYGON')) {
+                // Extract coordinates from MULTIPOLYGON format
+                const coordStr = wkt.replace(/MULTIPOLYGON\s*\(\(\(/g, '').replace(/\)\)\)/g, '');
+                const polygons = coordStr.split(')), ((');
+
+                return {
+                    type: 'MultiPolygon',
+                    coordinates: polygons.map(poly => {
+                        const rings = poly.split('), (');
+                        return rings.map(ring => {
+                            return ring.split(', ').map(coord => {
+                                const [lon, lat] = coord.trim().split(' ');
+                                return [parseFloat(lon), parseFloat(lat)];
+                            });
+                        });
+                    })
+                };
+            }
+
+            if (wkt.startsWith('POLYGON')) {
+                const coordStr = wkt.replace(/POLYGON\s*\(\(/g, '').replace(/\)\)/g, '');
+                const rings = coordStr.split('), (');
+
+                return {
+                    type: 'Polygon',
+                    coordinates: rings.map(ring => {
+                        return ring.split(', ').map(coord => {
+                            const [lon, lat] = coord.trim().split(' ');
+                            return [parseFloat(lon), parseFloat(lat)];
+                        });
+                    })
+                };
+            }
+
+            return null;
+        }
+
+        function convertTimezones(geojson) {
+            geojson.features.forEach(feature => {
+                const props = feature.properties;
+
+                // Look for datetime fields
+                Object.keys(props).forEach(key => {
+                    if (key.includes('datetime') || key.includes('time')) {
+                        try {
+                            const utcDate = new Date(props[key]);
+                            if (!isNaN(utcDate.getTime())) {
+                                // Convert to LA timezone (UTC-7 for PDT or UTC-8 for PST)
+                                const laDate = new Date(utcDate.toLocaleString('en-US', { timeZone: 'America/Los_Angeles' }));
+                                props[key + '_local'] = laDate.toISOString();
+                            }
+                        } catch (e) {
+                            // Skip invalid dates
+                        }
+                    }
+                });
+            });
+        }
+
+        function updateProgress(percent) {
+            progressBar.style.width = percent + '%';
+        }
+
+        function showStatus(message, type) {
+            status.textContent = message;
+            status.className = 'status show ' + type;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>

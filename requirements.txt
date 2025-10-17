@@ -1,0 +1,12 @@
+# Geo Smoosher Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Web server
+Flask>=3.0.0
+
+# Geospatial processing
+geopandas>=0.14.0
+pyarrow>=14.0.0
+pandas>=2.0.0
+shapely>=2.0.0
+pytz>=2023.3

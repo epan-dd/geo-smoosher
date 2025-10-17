@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geo Smoosher - Local Server</title>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 10px;
+            font-size: 16px;
+        }
+
+        .server-badge {
+            display: inline-block;
+            background: #28a745;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 20px;
+        }
+
+        .drop-zone {
+            border: 3px dashed #667eea;
+            border-radius: 12px;
+            padding: 60px 20px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            background: #f8f9ff;
+        }
+
+        .drop-zone:hover {
+            border-color: #764ba2;
+            background: #f0f1ff;
+        }
+
+        .drop-zone.dragover {
+            border-color: #764ba2;
+            background: #e8e9ff;
+            transform: scale(1.02);
+        }
+
+        .drop-zone-icon {
+            font-size: 48px;
+            margin-bottom: 20px;
+        }
+
+        .drop-zone-text {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .drop-zone-hint {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .file-info {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .file-info.show {
+            display: block;
+        }
+
+        .file-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .file-details {
+            font-size: 14px;
+            color: #666;
+            margin: 5px 0;
+        }
+
+        .options {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .options.show {
+            display: block;
+        }
+
+        .option-group {
+            margin-bottom: 15px;
+        }
+
+        .option-label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        select, input[type="checkbox"] {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            width: 100%;
+        }
+
+        input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+        }
+
+        .convert-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+            display: none;
+        }
+
+        .convert-btn.show {
+            display: block;
+        }
+
+        .convert-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+        }
+
+        .convert-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+
+        .status.show {
+            display: block;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+
+        .progress {
+            margin-top: 20px;
+            height: 4px;
+            background: #e9ecef;
+            border-radius: 2px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .progress.show {
+            display: block;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+            width: 0%;
+        }
+
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .stats {
+            margin-top: 15px;
+            padding: 15px;
+            background: #e8f5e9;
+            border: 1px solid #c3e6cb;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .stats.show {
+            display: block;
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+            font-size: 14px;
+        }
+
+        .stats-label {
+            color: #666;
+        }
+
+        .stats-value {
+            font-weight: 600;
+            color: #155724;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗜️ Geo Smoosher</h1>
+        <p class="subtitle">Convert geospatial data to GeoParquet for blazing fast Kepler.gl visualization</p>
+        <span class="server-badge">● LOCAL SERVER</span>
+
+        <div class="drop-zone" id="dropZone">
+            <div class="drop-zone-icon">📁</div>
+            <div class="drop-zone-text">Drop your file here or click to browse</div>
+            <div class="drop-zone-hint">Supports: CSV (with WKT), GeoJSON, JSON arrays • All data stays on your machine</div>
+        </div>
+
+        <input type="file" id="fileInput" accept=".csv,.json,.geojson">
+
+        <div class="file-info" id="fileInfo">
+            <div class="file-name" id="fileName"></div>
+            <div class="file-details" id="fileDetails"></div>
+        </div>
+
+        <div class="options" id="options">
+            <div class="option-group">
+                <label class="option-label">Geometry Column (for CSV with WKT)</label>
+                <select id="geometryColumn">
+                    <option value="">Auto-detect</option>
+                </select>
+            </div>
+
+            <div class="option-group">
+                <label class="option-label">Coordinate Columns (for CSV/JSON points)</label>
+                <div style="display: flex; gap: 10px;">
+                    <select id="latColumn" style="flex: 1;">
+                        <option value="">Latitude (auto)</option>
+                    </select>
+                    <select id="lonColumn" style="flex: 1;">
+                        <option value="">Longitude (auto)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="option-group">
+                <div class="checkbox-wrapper">
+                    <input type="checkbox" id="timezoneConvert">
+                    <label class="option-label" style="margin: 0;">Convert UTC timestamps to Pacific Time (Los Angeles)</label>
+                </div>
+            </div>
+        </div>
+
+        <button class="convert-btn" id="convertBtn">Convert to GeoParquet</button>
+
+        <div class="progress" id="progress">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stats-row">
+                <span class="stats-label">Features:</span>
+                <span class="stats-value" id="statsFeatures">-</span>
+            </div>
+            <div class="stats-row">
+                <span class="stats-label">Input size:</span>
+                <span class="stats-value" id="statsInput">-</span>
+            </div>
+            <div class="stats-row">
+                <span class="stats-label">Output size:</span>
+                <span class="stats-value" id="statsOutput">-</span>
+            </div>
+            <div class="stats-row">
+                <span class="stats-label">Compression:</span>
+                <span class="stats-value" id="statsCompression">-</span>
+            </div>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="footer">
+            Drop CSV/JSON → Get GeoParquet → Drag into Kepler.gl → Profit! 🚀
+        </div>
+    </div>
+
+    <script>
+        let currentFile = null;
+
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileDetails = document.getElementById('fileDetails');
+        const options = document.getElementById('options');
+        const convertBtn = document.getElementById('convertBtn');
+        const status = document.getElementById('status');
+        const progress = document.getElementById('progress');
+        const progressBar = document.getElementById('progressBar');
+        const stats = document.getElementById('stats');
+
+        // Drag and drop handlers
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        convertBtn.addEventListener('click', convertToGeoParquet);
+
+        function handleFile(file) {
+            currentFile = file;
+            fileName.textContent = `📄 ${file.name}`;
+            fileDetails.textContent = `Size: ${formatBytes(file.size)}`;
+            fileInfo.classList.add('show');
+            stats.classList.remove('show');
+
+            // Parse CSV to detect columns
+            if (file.name.endsWith('.csv')) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const content = e.target.result;
+                    Papa.parse(content, {
+                        header: true,
+                        preview: 1,
+                        complete: (results) => {
+                            if (results.meta.fields) {
+                                populateColumnDropdowns(results.meta.fields);
+                                options.classList.add('show');
+                                convertBtn.classList.add('show');
+                                showStatus('✅ CSV detected. Select columns or use auto-detect', 'info');
+                            }
+                        }
+                    });
+                };
+                reader.readAsText(file);
+            } else {
+                options.classList.add('show');
+                convertBtn.classList.add('show');
+                showStatus('Ready to convert', 'info');
+            }
+        }
+
+        function populateColumnDropdowns(fields) {
+            const geometrySelect = document.getElementById('geometryColumn');
+            const latSelect = document.getElementById('latColumn');
+            const lonSelect = document.getElementById('lonColumn');
+
+            // Clear and repopulate
+            geometrySelect.innerHTML = '<option value="">Auto-detect</option>';
+            latSelect.innerHTML = '<option value="">Latitude (auto)</option>';
+            lonSelect.innerHTML = '<option value="">Longitude (auto)</option>';
+
+            fields.forEach(field => {
+                geometrySelect.innerHTML += `<option value="${field}">${field}</option>`;
+                latSelect.innerHTML += `<option value="${field}">${field}</option>`;
+                lonSelect.innerHTML += `<option value="${field}">${field}</option>`;
+
+                // Auto-detect geometry column
+                if (field.toLowerCase().includes('geom') || field.toLowerCase().includes('wkt')) {
+                    geometrySelect.value = field;
+                }
+
+                // Auto-detect lat/lon
+                if (field.toLowerCase().includes('lat') && !field.toLowerCase().includes('lon')) {
+                    latSelect.value = field;
+                }
+                if (field.toLowerCase().includes('lon') || field.toLowerCase().includes('lng')) {
+                    lonSelect.value = field;
+                }
+            });
+        }
+
+        async function convertToGeoParquet() {
+            if (!currentFile) return;
+
+            convertBtn.disabled = true;
+            progress.classList.add('show');
+            stats.classList.remove('show');
+            showStatus('Converting to GeoParquet...', 'info');
+            updateProgress(10);
+
+            const formData = new FormData();
+            formData.append('file', currentFile);
+            formData.append('convert_tz', document.getElementById('timezoneConvert').checked);
+            formData.append('geom_column', document.getElementById('geometryColumn').value);
+            formData.append('lat_column', document.getElementById('latColumn').value);
+            formData.append('lon_column', document.getElementById('lonColumn').value);
+
+            try {
+                updateProgress(30);
+
+                const response = await fetch('/convert', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                updateProgress(70);
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Conversion failed');
+                }
+
+                updateProgress(90);
+
+                // Show stats
+                document.getElementById('statsFeatures').textContent = data.features.toLocaleString();
+                document.getElementById('statsInput').textContent = `${data.input_size} MB`;
+                document.getElementById('statsOutput').textContent = `${data.output_size} MB`;
+
+                // Handle compression display
+                if (data.is_larger) {
+                    const increase = Math.abs(data.compression);
+                    document.getElementById('statsCompression').textContent = `⚠️ ${increase}% LARGER`;
+                    document.getElementById('statsCompression').style.color = '#d39e00';
+                } else {
+                    document.getElementById('statsCompression').textContent = `${data.compression}% smaller`;
+                    document.getElementById('statsCompression').style.color = '#155724';
+                }
+
+                stats.classList.add('show');
+
+                // Download file
+                const downloadUrl = `/download/${data.filename}`;
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = data.filename;
+                a.click();
+
+                updateProgress(100);
+
+                // Show appropriate success message
+                let message = `✅ Converted successfully! File downloaded: ${data.filename}`;
+
+                if (data.is_larger && data.features < 1000) {
+                    message += `\n\n⚠️ Note: Output file is larger than input. This is normal for small datasets with simple geometries. GeoParquet benefits show up with 10K+ features.`;
+                } else if (data.is_larger) {
+                    message += `\n\n⚠️ Note: Output file is larger than input. This can happen with simple point data. Consider using the original format for Kepler.gl.`;
+                }
+
+                showStatus(message, 'success');
+
+            } catch (error) {
+                showStatus('❌ Error: ' + error.message, 'error');
+                console.error(error);
+            } finally {
+                convertBtn.disabled = false;
+                setTimeout(() => {
+                    progress.classList.remove('show');
+                    updateProgress(0);
+                }, 2000);
+            }
+        }
+
+        function updateProgress(percent) {
+            progressBar.style.width = percent + '%';
+        }
+
+        function showStatus(message, type) {
+            status.textContent = message;
+            status.className = 'status show ' + type;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+    </script>
+</body>
+</html>
